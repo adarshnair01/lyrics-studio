@@ -4,13 +4,9 @@ import { LOOKS } from "./looks";
 import { drawLyric, drawTitle } from "./lyrics";
 import { Painter } from "./paint";
 import { hash } from "./random";
-import { activeLine, clamp, clipFrame, sceneStarts } from "./timing";
+import { activeLine, clamp, sceneStarts } from "./timing";
 
-export interface Scene {
-  media: Media[]; lines: Line[]; style: Style; length: number;
-  /** Preview the picture alone; lyric timing still decides the scene changes. */
-  hideText?: boolean;
-}
+export interface Scene { media: Media[]; lines: Line[]; style: Style; length: number }
 
 function canvas(width: number, height: number) {
   const c = document.createElement("canvas");
@@ -81,7 +77,6 @@ export class Renderer {
     }
     ctx.drawImage(painted, 0, 0, w, h);
     drawEffects(ctx, w, h, t, style, this.placement);
-    if (scene.hideText) return;
     const titled = style.title.trim() && t < style.titleSeconds;
     if (titled) drawTitle(ctx, w, h, t, style, boil);
     const line = activeLine(lines, Math.min(t + 0.5 / style.poseFps, length));
@@ -96,7 +91,7 @@ export class Renderer {
     const item = media[i];
     const span = Math.max(0.1, (starts[i + 1] ?? length) - starts[i]);
     const local = t - starts[i];
-    const image = item.frames[clipFrame(item, local, span, style.clipMode)];
+    const image = item.image;
     const iw = image.naturalWidth, ih = image.naturalHeight;
 
     const ratio = (iw / ih) / (w / h);

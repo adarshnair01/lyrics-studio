@@ -8,9 +8,6 @@ export interface SavedProject {
   start: number;
   length: number;
   timedFor: string;
-  step?: 1 | 2 | 3;
-  /** The user changed the lyrics, so they are not replaced automatically. */
-  edited?: boolean;
   media: { id: string; name: string; focus: { x: number; y: number } }[];
   song: { id: string; name: string } | null;
 }

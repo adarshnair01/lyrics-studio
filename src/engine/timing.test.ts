@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Media } from "../types";
-import { activeLine, clipFrame, makeLine, paceWords, sceneStarts, shiftLines, spreadLines, wordTimes } from "./timing";
+import { activeLine, makeLine, sceneStarts, spreadLines, wordTimes } from "./timing";
 
 const line = makeLine({ start: 2, end: 6, text: "tum hi ho",
   words: [{ start: 2, end: 3, text: "tum" }, { start: 3, end: 4, text: "hi" }, { start: 4, end: 6, text: "ho" }] });
@@ -29,38 +28,10 @@ describe("lyric timing", () => {
   });
 });
 
-describe("scenes and clips", () => {
+describe("scenes", () => {
   it("snaps scene changes to nearby lyric starts", () => {
     const lines = [makeLine({ start: 6, end: 9 })];
     expect(sceneStarts(3, 15, lines, false)).toEqual([0, 5, 10]);
     expect(sceneStarts(3, 15, lines, true)).toEqual([0, 6, 10]);
-  });
-  it("stretches or ping-pongs a clip without leaving its range", () => {
-    const clip = { frames: new Array(90), duration: 3 } as unknown as Media;
-    expect(clipFrame(clip, 0, 15, "stretch")).toBe(0);
-    expect(clipFrame(clip, 14.9, 15, "stretch")).toBe(89);
-    for (let t = 0; t < 15; t += 0.1) {
-      const f = clipFrame(clip, t, 15, "loop");
-      expect(f).toBeGreaterThanOrEqual(0);
-      expect(f).toBeLessThan(90);
-    }
-  });
-});
-
-describe("lyric pace and shifting", () => {
-  it("brings words earlier or later but keeps them in their line", () => {
-    const words = wordTimes(line, "romanized");
-    expect(paceWords(words, line, 1)).toBe(words);
-    expect(paceWords(words, line, 2).map((w) => w.start)).toEqual([2, 2.5, 3]);
-    for (const w of paceWords(words, line, 0.5)) {
-      expect(w.start).toBeLessThanOrEqual(line.end - 0.15);
-      expect(w.end).toBeLessThanOrEqual(line.end);
-    }
-  });
-  it("shifts every line and its words together without leaving the video", () => {
-    const [moved] = shiftLines([line], 1, 15);
-    expect([moved.start, moved.end, moved.words[0].start, moved.span[0]]).toEqual([3, 7, 3, 3]);
-    expect(shiftLines([line], -10, 15)[0].start).toBe(0);
-    expect(shiftLines([line], 100, 15)[0].start).toBe(14.8);
   });
 });

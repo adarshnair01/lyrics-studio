@@ -17,9 +17,7 @@ export interface Media {
   name: string;
   /** The original file, kept so the project can be saved and reopened. */
   file: Blob;
-  kind: "image" | "video";
-  duration: number;
-  frames: HTMLImageElement[];
+  image: HTMLImageElement;
   focus: { x: number; y: number };
 }
 
@@ -53,7 +51,6 @@ export interface Style {
   grain: number;
   fit: "auto" | "crop" | "pad";
   drift: number;
-  clipMode: "stretch" | "loop";
   cutOnLyrics: boolean;
   poseFps: number;
   output30: boolean;
@@ -66,11 +63,6 @@ export interface Style {
   /** "single": a long lyric plays as one row after another. "block": all rows together. */
   lyricRows: "single" | "block";
   showTranslation: boolean;
-  /** Horizontal centre of the lyric block, as a fraction of the frame. */
-  lyricX: number;
-  lyricAlign: "left" | "center" | "right";
-  /** How fast words appear inside a line. 1 follows the singing. */
-  lyricPace: number;
   script: "romanized" | "original";
   title: string;
   artist: string;
@@ -84,9 +76,9 @@ export const FONTS = ["Caveat", "Kalam", "Gochi Hand", "Gaegu", "Patrick Hand", 
 
 export const DEFAULT_STYLE: Style = {
   format: "9:16", look: "gouache", paint: 0.7, boil: 0.5, grain: 0.5, fit: "auto",
-  drift: 0.08, clipMode: "stretch", cutOnLyrics: true, poseFps: 10, output30: true,
+  drift: 0.08, cutOnLyrics: true, poseFps: 10, output30: true,
   font: "Caveat", ink: "#ffd9a8", accent: "#ff9d76", lyricSize: 96, lyricY: 0.73,
-  lyricRows: "single", lyricX: 0.5, lyricAlign: "center", lyricPace: 1,
+  lyricRows: "single",
   reveal: "write", showTranslation: true, script: "romanized", title: "", artist: "",
   titleSeconds: 2.5,
   effects: { petals: false, fireflies: false, dust: true, rain: false }, steam: [],

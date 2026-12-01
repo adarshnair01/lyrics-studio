@@ -1,25 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { clamp, sceneStarts } from "../engine/timing";
+import { activeLine, clamp, sceneStarts } from "../engine/timing";
 import { Renderer, type Scene } from "../engine/renderer";
 import { FORMATS, type Media, type Style } from "../types";
-import { clock } from "./ui";
+import { clock } from "./SourcePanel";
 
 export default function Stage(props: {
   scene: Scene; time: React.RefObject<number>; playing: boolean; fontsReady: number;
   onToggle: () => void; onStyle: (c: Partial<Style>) => void; onFocus: (id: string, focus: Media["focus"]) => void;
   renderer: Renderer; shownTime: number;
-  /** "look": reframe the picture and place steam. "lyrics": drag the words. */
-  mode: "look" | "lyrics";
 }) {
   const { scene, renderer } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   const [tool, setTool] = useState<"move" | "steam">("move");
   const latest = useRef(scene);
   const dirty = useRef(true);
-  const drag = useRef<{ x: number; y: number; media?: Media; lyric: { x: number; y: number } } | null>(null);
-  const [centred, setCentred] = useState(false);
-  const words = props.mode === "lyrics";
-  const active = words ? "words" : tool;
+  const drag = useRef<{ x: number; y: number; kind: "text" | "picture"; media?: Media; moved: boolean } | null>(null);
   latest.current = scene;
   useEffect(() => { dirty.current = true; }, [scene, props.fontsReady]);
 
@@ -58,37 +53,31 @@ export default function Stage(props: {
   return (
     <div className="stage">
       <div className="tools">
-        {!words && (
-          <div className="segments">
-            <button type="button" aria-pressed={tool === "move"} onClick={() => setTool("move")}>Reframe</button>
-            <button type="button" aria-pressed={tool === "steam"} onClick={() => setTool("steam")}>Add steam</button>
-          </div>
-        )}
-        <span>{words ? "Drag on the preview to place the words" : tool === "move" ? "Drag the picture to reframe it" : "Click where steam should rise"}</span>
+        <button type="button" aria-pressed={tool === "move"} onClick={() => setTool("move")}>Move</button>
+        <button type="button" aria-pressed={tool === "steam"} onClick={() => setTool("steam")}>Add steam</button>
+        <span>{tool === "move" ? "Drag the words, or drag the picture to reframe" : "Click where steam should rise"}</span>
       </div>
       <div className="screen">
         <canvas ref={ref} width={Math.round(width * scale)} height={Math.round(height * scale)}
-          className={active} aria-label="Video preview" style={{ aspectRatio: `${width} / ${height}` }}
+          className={tool} aria-label="Video preview"
           onPointerDown={(e) => {
             const p = point(e);
-            if (active === "steam") {
+            if (tool === "steam") {
               const at = renderer.placement;
               const point = { x: (p.x - at.x) / at.w, y: (p.y - at.y) / at.h, media: at.media };
               props.onStyle({ steam: [...scene.style.steam, point].slice(-12) });
               return;
             }
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { ...p, media: currentMedia(), lyric: { x: scene.style.lyricX, y: scene.style.lyricY } };
+            const onText = !!activeLine(scene.lines, props.time.current!) && Math.abs(p.y - scene.style.lyricY) < 0.09;
+            drag.current = { ...p, kind: onText ? "text" : "picture", media: currentMedia(), moved: false };
           }}
           onPointerMove={(e) => {
             const d = drag.current;
             if (!d) return;
             const p = point(e);
-            if (words) {
-              const x = clamp(d.lyric.x + p.x - d.x, 0, 1);
-              const snap = Math.abs(x - 0.5) < 0.025;
-              setCentred(snap);
-              props.onStyle({ lyricX: snap ? 0.5 : +x.toFixed(3), lyricY: +clamp(d.lyric.y + p.y - d.y, 0.1, 0.85).toFixed(3) });
+            if (d.kind === "text") {
+              props.onStyle({ lyricY: +clamp(p.y, 0.1, 0.85).toFixed(3) });
             } else if (d.media) {
               const focus = {
                 x: clamp(d.media.focus.x - (p.x - d.x) * 0.8, 0, 1),
@@ -100,12 +89,11 @@ export default function Stage(props: {
               d.y = p.y;
             }
           }}
-          onPointerUp={() => { drag.current = null; setCentred(false); }}
-          onPointerCancel={() => { drag.current = null; setCentred(false); }} />
-        {centred && <div className="guide" />}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }} />
       </div>
       <div className="transport">
-        <button type="button" className="play" onClick={props.onToggle}>{props.playing ? "Pause" : "Play"}</button>
+        <button type="button" className="primary" onClick={props.onToggle}>{props.playing ? "Pause" : "Play"}</button>
         <code>{clock(props.shownTime)} / {clock(scene.length)}</code>
       </div>
     </div>

@@ -20,7 +20,7 @@ export default function Timeline({ song, start, length, lines, time, onSeek, onL
       const t = start + (x / c.width) * length;
       const peak = t < song.duration ? song.peaks[Math.floor((t / song.duration) * song.peaks.length)] ?? 0 : 0;
       const h = Math.max(1, peak * c.height * 0.9);
-      ctx.fillStyle = "#c3c7d4";
+      ctx.fillStyle = "#6d5877";
       ctx.fillRect(x, (c.height - h) / 2, 2, h);
     }
   }, [song, start, length]);
