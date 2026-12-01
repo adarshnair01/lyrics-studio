@@ -7,6 +7,13 @@ the browser: no server, no FFmpeg and no API keys. Your files are not uploaded.
 
 Made for **current Chrome or Edge on a computer**.
 
+## Demo
+
+[![Lyric Studio explainer: a still picture becomes a painted lyric video](demo/preview.gif)](demo/lyric-explainer.mp4)
+
+The preview above is silent. **[Watch the 30-second explainer with sound](demo/lyric-explainer.mp4)**
+([subtitles](demo/subtitles_en.srt), [credits](demo/CREDITS)).
+
 ## Use it
 
 1. Add pictures (several become scenes).

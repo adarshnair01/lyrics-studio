@@ -1,0 +1,31 @@
+1
+00:00:00,230 --> 00:00:02,400
+This picture is silent.
+
+2
+00:00:02,630 --> 00:00:04,850
+Give it a song.
+
+3
+00:00:05,180 --> 00:00:09,500
+Lyric Studio turns it into a painting that moves.
+
+4
+00:00:10,180 --> 00:00:14,300
+It hears the words, and times every line.
+
+5
+00:00:15,130 --> 00:00:19,600
+Choose a look. Add petals, or fireflies.
+
+6
+00:00:20,630 --> 00:00:23,780
+Zero uploads. It all stays in your browser.
+
+7
+00:00:23,780 --> 00:00:25,900
+Export an MP4.
+
+8
+00:00:26,030 --> 00:00:29,600
+Lyric Studio. Make your picture sing.

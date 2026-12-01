@@ -1,0 +1,18 @@
+Credits and third-party assets
+
+Fonts (SIL Open Font License 1.1), via the @fontsource npm packages:
+  Inter, Inter Tight        https://github.com/google/fonts/tree/main/ofl/inter  /ofl/intertight
+  JetBrains Mono            https://github.com/google/fonts/tree/main/ofl/jetbrainsmono
+  Caveat                    https://github.com/google/fonts/tree/main/ofl/caveat
+
+Voice: Kokoro-82M text-to-speech, voice "af_heart" (Apache License 2.0)
+  https://huggingface.co/hexgrad/Kokoro-82M ; run with kokoro-onnx (MIT) https://github.com/thewh1teagle/kokoro-onnx
+
+Music and sound effects: original, synthesized in code for this film (with the production library's sound-effect routines). No samples.
+
+Picture: "lake and lanterns", original, drawn in code for this film.
+Painted frames: exported by Lyric Studio from that picture.
+Lyric lines: original, written for this film.
+Interface elements: simplified redrawings for this film.
+
+Tools (not part of the film): ffmpeg (via the imageio-ffmpeg Python package), headless Chrome.
