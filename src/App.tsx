@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import LyricsPanel, { usable, type TranscribeSettings } from "./components/LyricsPanel";
-import SourcePanel from "./components/SourcePanel";
+import LookPanel from "./components/LookPanel";
+import LyricsPanel from "./components/LyricsPanel";
+import MediaStep from "./components/MediaStep";
+import { usable, type TranscribeSettings } from "./components/SpeechSettings";
 import Stage from "./components/Stage";
-import StylePanel from "./components/StylePanel";
+import Stepper, { type Step } from "./components/Stepper";
 import Timeline from "./components/Timeline";
 import { loadFonts } from "./engine/fonts";
 import { Renderer, type Scene } from "./engine/renderer";
@@ -18,7 +20,7 @@ import { DEFAULT_STYLE, type Line, type Media, type Song, type Style } from "./t
 
 const STORE = "lyric-studio-style-v1";
 const DEFAULT_SETTINGS: TranscribeSettings = {
-  model: "gpu" in navigator ? "turbo" : "small", language: "auto", translate: true,
+  model: "gpu" in navigator ? "turbo" : "small", language: "auto", translate: true, auto: true,
 };
 
 /** Preferences carried into new projects; title and steam belong to one project. */
@@ -42,6 +44,9 @@ function savedSettings(): TranscribeSettings {
 
 interface ExportState { progress: number; message: string; url?: string; size?: number; error?: string }
 
+/** A moment where the whole line is on screen, just before it starts to fade. */
+const shownAt = (line: { start: number; end: number }) => Math.max(line.start, line.end - 0.25);
+
 export default function App() {
   const [style, setStyle] = useState<Style>(savedStyle);
   const [media, setMedia] = useState<Media[]>([]);
@@ -52,8 +57,14 @@ export default function App() {
   const [timedFor, setTimedFor] = useState("");
   const [settings, setSettings] = useState<TranscribeSettings>(savedSettings);
   const [job, setJob] = useState<Progress | null>(null);
+  const [speechError, setSpeechError] = useState("");
+  const [step, setStep] = useState<Step>(1);
+  /** The user changed the lyrics, so they are never replaced without asking. */
+  const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState<"loading" | "saving" | "saved" | "off">("loading");
-  const speech = useRef<AbortController | null>(null);
+  const speech = useRef<{ controller: AbortController; key: string } | null>(null);
+  /** The song section already tried automatically, so a failure or cancel is not retried. */
+  const attempted = useRef("");
   const [device, setDevice] = useState<Device>("gpu" in navigator ? "webgpu" : "wasm");
   useEffect(() => { void detectDevice().then((d) => setDevice(d.device)); }, []);
   const [busy, setBusy] = useState({ media: false, song: false });
@@ -68,12 +79,20 @@ export default function App() {
   const abort = useRef<AbortController | null>(null);
   const renderer = useMemo(() => new Renderer(), []);
 
-  const scene: Scene = useMemo(() => ({ media, lines, style, length }), [media, lines, style, length]);
+  const scene: Scene = useMemo(
+    () => ({ media, lines, style, length, hideText: step === 2 }), [media, lines, style, length, step]);
   const sectionKey = song ? `${song.id}|${start}|${length}` : "";
   const stale = lines.length > 0 && !!timedFor && timedFor !== sectionKey;
 
   const patchStyle = useCallback((change: Partial<Style>) => setStyle((s) => ({ ...s, ...change })), []);
   const fail = useCallback((error: unknown) => setToast(error instanceof Error ? error.message : String(error)), []);
+
+  // Messages leave by themselves, with time to read them.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 5000 + toast.length * 50);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     try { localStorage.setItem(STORE, JSON.stringify(style)); } catch { /* private mode */ }
@@ -116,6 +135,8 @@ export default function App() {
         setLength(project.length);
         setLines(project.lines);
         setTimedFor(project.timedFor);
+        setEdited(project.edited ?? project.lines.length > 0);
+        setStep(pictures.length && track ? project.step ?? 1 : 1);
         if (missing.length) setToast(`Could not reopen: ${missing.join(", ")}. Add it again.`);
       } catch (error) {
         console.warn("Projects cannot be saved here", error);
@@ -131,7 +152,7 @@ export default function App() {
     if (!ready) return;
     const timer = setTimeout(() => {
       const project: SavedProject = {
-        version: 1, style, lines, start, length, timedFor,
+        version: 1, style, lines, start, length, timedFor, step, edited,
         media: media.map((m) => ({ id: m.id, name: m.name, focus: m.focus })),
         song: song ? { id: song.id, name: song.name } : null,
       };
@@ -143,19 +164,23 @@ export default function App() {
         .then(() => setSaving("saved"), () => setSaving("off"));
     }, 600);
     return () => clearTimeout(timer);
-  }, [ready, style, lines, start, length, timedFor, media, song]);
+  }, [ready, style, lines, start, length, timedFor, step, edited, media, song]);
   const queue = useRef(Promise.resolve());
 
   const newProject = async () => {
     if (!window.confirm("Start a new project? The pictures, song and lyrics saved here will be removed.")) return;
     pause();
-    speech.current?.abort();
+    stopSpeech();
     media.forEach(releaseMedia);
     if (song) URL.revokeObjectURL(song.url);
     setMedia([]);
     setSong(null);
     setLines([]);
     setTimedFor("");
+    setEdited(false);
+    setStep(1);
+    setSpeechError("");
+    attempted.current = "";
     setStart(0);
     setLength(15);
     setSyncing(null);
@@ -213,7 +238,7 @@ export default function App() {
   }, [playing, song, start, length, syncing]);
 
   // Moving the song section restarts the preview.
-  useEffect(() => { pause(); time.current = 0; setShownTime(0); setSyncing(null); }, [song, start, length, pause]);
+  useEffect(() => { pause(); time.current = 0; setShownTime(0); setSyncing(null); }, [song, start, length, step, pause]);
 
   const tap = useCallback(() => {
     if (syncing === null) return;
@@ -257,7 +282,7 @@ export default function App() {
     try {
       const next = await loadSong(file, file.name);
       pause();
-      speech.current?.abort();
+      stopSpeech();
       if (song) URL.revokeObjectURL(song.url);
       setSong(next);
       setStart(0);
@@ -267,32 +292,87 @@ export default function App() {
     setBusy((b) => ({ ...b, song: false }));
   };
 
+  const stopSpeech = () => {
+    speech.current?.controller.abort();
+    speech.current = null;
+    setJob(null);
+  };
+
   const transcribe = async () => {
     if (!song) return;
     const key = sectionKey;
-    pause();
+    attempted.current = key;
+    stopSpeech();
     setSyncing(null);
-    const controller = new AbortController();
-    speech.current = controller;
+    setSpeechError("");
+    const run = { controller: new AbortController(), key };
+    speech.current = run;
+    const current = () => speech.current === run;
     setJob({ progress: 0, message: "Preparing audio", logs: [] });
     try {
+      const { device: found } = await detectDevice();
       const samples = await speechSamples(song.buffer, start, length);
-      const result = await transcribeSpeech({ samples, ...usable(settings, device) }, setJob, controller.signal);
+      run.controller.signal.throwIfAborted();
+      const result = await transcribeSpeech(
+        { samples, ...usable(settings, found) }, (p) => { if (current()) setJob(p); }, run.controller.signal);
+      if (!current()) return;
       setLines(result.lines.map((l) => makeLine({ ...l, span: [l.start, l.end] })));
       setTimedFor(key);
-      if (result.warnings.length) setToast(result.warnings.join(" "));
+      setEdited(false);
+      const first = result.lines[0];
+      if (first) seekWhenIdle(shownAt(first));
+      const warnings = result.lines.length ? result.warnings : ["No words were heard in this part of the song.", ...result.warnings];
+      if (warnings.length) setToast(warnings.join(" "));
     } catch (error) {
-      if (!controller.signal.aborted) fail(error);
+      if (!current()) return;
+      setSpeechError(`Transcription failed. ${error instanceof Error ? error.message : String(error)}`);
     }
+    speech.current = null;
     setJob(null);
   };
+
+  // Show a finished lyric in the paused preview without interrupting playback.
+  const isPlaying = useRef(false);
+  isPlaying.current = playing;
+  const seekRef = useRef(seek);
+  seekRef.current = seek;
+  const seekWhenIdle = (t: number) => { if (!isPlaying.current) seekRef.current(Math.max(0, t)); };
+
+  // Transcribe in the background once the user has moved past choosing the media.
+  useEffect(() => {
+    // A run for a section that is no longer chosen is useless.
+    if (speech.current && speech.current.key !== sectionKey && step > 1) stopSpeech();
+    if (!ready || step === 1 || !song || !settings.auto) return;
+    if ((edited && lines.length) || timedFor === sectionKey || attempted.current === sectionKey) return;
+    void transcribe();
+    // Only a change of step or section should start a run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, step, sectionKey]);
+
+  const goTo = (next: Step) => {
+    if (next > 1 && (!song || !media.length)) return;
+    // Continuing from the first step again retries a failed or cancelled run.
+    if (step === 1 && next > 1 && !speech.current) { attempted.current = ""; setSpeechError(""); }
+    setSyncing(null);
+    setStep(next);
+    if (next === 3 && lines.length) {
+      const first = [...lines].sort((a, b) => a.start - b.start)[0];
+      // After the playback reset that follows a step change.
+      setTimeout(() => seekWhenIdle(shownAt(first)), 0);
+    }
+  };
+
+  const changeLines = useCallback((next: Line[]) => { setLines(next); setEdited(true); }, []);
 
   const paste = (text: string) => {
     const originals = text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 400);
     if (!originals.length) return;
     setLines(spreadLines(originals.map(romanize), originals, length));
     setTimedFor(sectionKey);
+    setEdited(true);
     setSyncing(null);
+    stopSpeech();
+    setSpeechError("");
   };
 
   const startSync = () => {
@@ -301,6 +381,7 @@ export default function App() {
     seek(0);
     setLines((l) => [...l].sort((a, b) => a.start - b.start));
     setTimedFor(sectionKey);
+    setEdited(true);
     setSyncing(0);
     void play();
   };
@@ -326,39 +407,95 @@ export default function App() {
     setExporting(null);
   };
 
+  const chosen = !!song && media.length > 0 && !busy.media && !busy.song;
+  const status = job
+    ? { tone: "busy", text: `Transcribing lyrics · ${Math.round(job.progress * 100)}%`, detail: job.message }
+    : speechError
+      ? { tone: "bad", text: "Transcription failed", detail: speechError }
+      : lines.length && !stale
+        ? { tone: "good", text: `Lyrics ready · ${lines.length} ${lines.length === 1 ? "line" : "lines"}`, detail: "" }
+        : stale
+          ? { tone: "bad", text: "Lyrics are for another section", detail: "" }
+          : { tone: "", text: "No lyrics yet", detail: "" };
+  const stage = (
+    <Stage scene={scene} renderer={renderer} time={time} shownTime={shownTime} playing={playing} fontsReady={fontsReady}
+      mode={step === 3 ? "lyrics" : "look"} onToggle={toggle} onStyle={patchStyle}
+      onFocus={(id, focus) => setMedia((m) => m.map((x) => (x.id === id ? { ...x, focus } : x)))} />
+  );
+
   return (
     <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
-      <header>
-        <h1>Lyric <span>Studio</span></h1>
-        <p>Painted, stop-motion lyric videos from your pictures and songs</p>
-        <span className="saved" aria-live="polite">
-          {saving === "loading" ? "Opening your project…" : saving === "saving" ? "Saving…" : saving === "off" ? "Not saved in this browser" : "Saved in this browser"}
-        </span>
-        <button type="button" onClick={newProject} disabled={saving === "loading" || !!job}>New project</button>
-        <button type="button" className="primary" onClick={runExport} disabled={!song || !media.length || !!job || busy.media || busy.song}
-                title={song && media.length ? "" : "Add a picture and a song first"}>Export MP4</button>
+      <header className="topbar">
+        <h1><i aria-hidden="true" />Lyric Studio</h1>
+        <Stepper step={step} ready={chosen} onStep={goTo} />
+        <div className="actions">
+          <span className="saved" aria-live="polite">
+            {saving === "loading" ? "Opening your project…" : saving === "saving" ? "Saving…" : saving === "off" ? "Not saved in this browser" : "Saved in this browser"}
+          </span>
+          <button type="button" onClick={newProject} disabled={saving === "loading"}>New project</button>
+        </div>
       </header>
-      <main inert={saving === "loading"}>
-        <aside className="left">
-          <SourcePanel media={media} song={song} start={start} length={length} busy={busy}
+      <main inert={saving === "loading"} className={`step-${step}`} key={step}>
+        {step === 1 && (
+          <MediaStep media={media} song={song} start={start} length={length} busy={busy} playing={playing} time={shownTime}
+            settings={settings} onSettings={setSettings} device={device} onToggle={toggle}
             onMediaFiles={addMedia} onMedia={(next) => { media.filter((m) => !next.some((n) => n.id === m.id)).forEach(releaseMedia); setMedia(next); }} onSongFile={addSong}
             onStart={(v) => { setStart(v); if (song) setLength((l) => Math.min(l, Math.max(5, +(song.duration - v).toFixed(1)))); }}
             onLength={setLength} />
-          <LyricsPanel lines={lines} length={length} hasSong={!!song} stale={stale} settings={settings} onSettings={setSettings}
-            job={job} syncing={syncing} device={device} onTranscribe={transcribe} onLines={setLines} onPaste={paste} onSync={startSync} onTap={tap}
-            onStopSync={() => { setSyncing(null); pause(); }} onSeek={(t) => { seek(t); void play(); }}
-            onKeepStale={() => setTimedFor(sectionKey)}
-            onCancel={() => speech.current?.abort()} />
-        </aside>
-        <div className="center">
-          <Stage scene={scene} renderer={renderer} time={time} shownTime={shownTime} playing={playing} fontsReady={fontsReady}
-            onToggle={toggle} onStyle={patchStyle} onFocus={(id, focus) => setMedia((m) => m.map((x) => (x.id === id ? { ...x, focus } : x)))} />
-          <Timeline song={song} start={start} length={length} lines={lines} time={shownTime} onSeek={seek} onLines={setLines} />
-        </div>
-        <aside className="right">
-          <StylePanel style={style} onChange={patchStyle} painter={renderer.painterAvailable} />
-        </aside>
+        )}
+        {step === 2 && (
+          <>
+            <div className="canvas-area">{stage}</div>
+            <aside className="panel">
+              <LookPanel style={style} onChange={patchStyle} painter={renderer.painterAvailable}
+                scenes={media.length} clips={media.some((m) => m.kind === "video")} />
+            </aside>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <div className="canvas-area">
+              {stage}
+              <Timeline song={song} start={start} length={length} lines={lines} time={shownTime} onSeek={seek} onLines={changeLines} />
+            </div>
+            <aside className="panel">
+              <LyricsPanel lines={lines} length={length} style={style} onStyle={patchStyle} stale={stale}
+                settings={settings} onSettings={setSettings} job={job} error={speechError} syncing={syncing} device={device}
+                hasMeaning={lines.some((l) => l.translation.trim())}
+                onTranscribe={() => { if (!edited || !lines.length || window.confirm("Replace your lyrics with a new transcription?")) void transcribe(); }}
+                onLines={changeLines} onPaste={paste} onSync={startSync} onTap={tap}
+                onStopSync={() => { setSyncing(null); pause(); }} onSeek={(t) => { seek(t); void play(); }}
+                onKeepStale={() => setTimedFor(sectionKey)} onCancel={stopSpeech} />
+            </aside>
+          </>
+        )}
       </main>
+      <footer className="bottombar">
+        <div>
+          {step > 1 && <button type="button" onClick={() => goTo((step - 1) as Step)}>← Back</button>}
+        </div>
+        <div className="status" aria-live="polite">
+          {step === 1 ? (
+            <span>{chosen ? "Ready when you are." : busy.media || busy.song ? "Reading your files…"
+              : !media.length && !song ? "Add a picture or video, and a song." : !media.length ? "Now add a picture or video." : "Now add a song."}</span>
+          ) : (
+            <span className={`pill ${status.tone}`} title={status.detail}>
+              <i aria-hidden="true" />{status.text}
+              {job && <progress value={job.progress} max={1} />}
+            </span>
+          )}
+        </div>
+        <div>
+          {step < 3 ? (
+            <button type="button" className="primary large" disabled={!chosen} onClick={() => goTo((step + 1) as Step)}>
+              Continue to {step === 1 ? "look" : "lyrics"} →
+            </button>
+          ) : (
+            <button type="button" className="primary large" onClick={runExport} disabled={!chosen || !!job}
+                    title={job ? "Wait for the transcription to finish, or cancel it" : ""}>Export video</button>
+          )}
+        </div>
+      </footer>
       <audio ref={audio} src={song?.url} preload="auto" />
       {toast && (
         <div className="toast" role="alert">{toast}<button type="button" onClick={() => setToast("")} aria-label="Dismiss">×</button></div>

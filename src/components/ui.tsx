@@ -69,3 +69,15 @@ export function DropZone({ accept, multiple, onFiles, children, busy }: {
     </label>
   );
 }
+
+export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+export const percent = (v: number) => `${Math.round(v * 100)}%`;
+
+export function Card({ title, aside, children }: { title?: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card">
+      {title && <header><h3>{title}</h3>{aside}</header>}
+      {children}
+    </section>
+  );
+}

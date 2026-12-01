@@ -1,7 +1,7 @@
 import type { Line, Style, Word } from "../types";
 import { hash } from "./random";
 import { balanceRows, currentPiece } from "./pieces";
-import { clamp, wordTimes } from "./timing";
+import { clamp, paceWords, wordTimes } from "./timing";
 
 type Ctx = CanvasRenderingContext2D;
 interface Placed extends Word { x: number; y: number; width: number }
@@ -52,7 +52,7 @@ export function drawLyric(ctx: Ctx, w: number, h: number, line: Line, t: number,
                           style: Style, boilSeed: number) {
   const u = Math.min(w, h) / 1080;
   const maxWidth = w * 0.85 - 12 * u;
-  let words = wordTimes(line, style.script);
+  let words = paceWords(wordTimes(line, style.script), line, style.lyricPace);
   const single = style.lyricRows === "single";
   let layout = layoutWords(ctx, words, style.font, style.lyricSize * u, maxWidth, single ? Infinity : 3);
   if (single && layout.rows.length > 1) {
@@ -76,6 +76,12 @@ export function drawLyric(ctx: Ctx, w: number, h: number, line: Line, t: number,
   // Keep the whole block inside the frame, clear of app buttons at the bottom.
   const top = clamp(style.lyricY * h - total / 2, h * 0.04, h * 0.88 - total);
   const fadeOut = clamp((line.end - t) / 0.2, 0, 1);
+  // The widest row decides the block's width; the block stays inside the frame.
+  const block = Math.max(...rows.map((r) => r.width), ...(small?.rows.map((r) => r.width) ?? []), 0);
+  const margin = w * 0.04;
+  const left = clamp(style.lyricX * w - block / 2, margin, Math.max(margin, w - margin - block));
+  const align = style.lyricAlign === "left" ? 0 : style.lyricAlign === "right" ? 1 : 0.5;
+  const rowLeft = (width: number) => left + (block - width) * align;
 
   ctx.save();
   ctx.textBaseline = "middle";
@@ -88,7 +94,7 @@ export function drawLyric(ctx: Ctx, w: number, h: number, line: Line, t: number,
       if (t < word.start - 0.02) continue;
       const span = clamp(word.end - word.start, 0.16, 0.7);
       const p = clamp((t - word.start + 0.1) / span, 0, 1);
-      const x = (w - row.width) / 2 + word.x;
+      const x = rowLeft(row.width) + word.x;
       const y = top + (r + 0.5) * rowHeight;
       const singing = t < word.end + 0.08;
       ctx.save();
@@ -117,7 +123,7 @@ export function drawLyric(ctx: Ctx, w: number, h: number, line: Line, t: number,
     small.rows.forEach((row, r) => {
       const y = top + rows.length * rowHeight + size * 0.18 + (r + 0.5) * small.size * 1.25;
       for (const word of row.items) {
-        inked(ctx, word.text, (w - row.width) / 2 + word.x, y, small.size, "#fff1e2");
+        inked(ctx, word.text, rowLeft(row.width) + word.x, y, small.size, "#fff1e2");
       }
     });
   }

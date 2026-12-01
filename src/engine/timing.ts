@@ -50,6 +50,27 @@ export function wordTimes(line: Line, script: "romanized" | "original"): Word[] 
   });
 }
 
+/** Make words appear faster (pace > 1) or slower than sung, without leaving their line. */
+export function paceWords(words: Word[], line: Line, pace: number): Word[] {
+  if (pace === 1) return words;
+  const latest = Math.max(line.start, line.end - 0.15);
+  const move = (t: number, hi: number) => clamp(line.start + (t - line.start) / pace, line.start, hi);
+  return words.map((w) => ({ text: w.text, start: move(w.start, latest), end: move(w.end, line.end) }));
+}
+
+/** Shift every line by `delta` seconds, keeping all of them inside 0..length. */
+export function shiftLines(lines: Line[], delta: number, length: number): Line[] {
+  if (!lines.length) return lines;
+  const first = Math.min(...lines.map((l) => l.start));
+  const last = Math.max(...lines.map((l) => l.start));
+  const d = clamp(delta, -first, Math.max(0, length - 0.2 - last));
+  const move = (t: number) => +(t + d).toFixed(2);
+  return lines.map((l) => ({
+    ...l, start: move(l.start), end: move(l.end), span: [move(l.span[0]), move(l.span[1])],
+    words: l.words.map((w) => ({ ...w, start: move(w.start), end: move(w.end) })),
+  }));
+}
+
 /** Scene change times: equal parts, optionally nudged onto nearby lyric starts. */
 export function sceneStarts(count: number, length: number, lines: Line[], snap: boolean): number[] {
   const starts = [0];
