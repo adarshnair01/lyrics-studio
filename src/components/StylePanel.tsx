@@ -31,6 +31,7 @@ export default function StylePanel({ style, onChange, painter }: {
         <p className="hint">{FORMATS[style.format].label}, {FORMATS[style.format].width}×{FORMATS[style.format].height}</p>
         <Segments label="Fit pictures" value={style.fit} onChange={(fit) => onChange({ fit })} options={[["auto", "Auto"], ["crop", "Fill"], ["pad", "Whole"]]} />
         <Slider label="Camera drift" min={0} max={0.25} step={0.01} value={style.drift} show={pct(style.drift)} onChange={(drift) => onChange({ drift })} />
+        <Slider label="Video clip: frame hold" min={1} max={8} step={1} value={style.clipHold} show={`${(style.clipHold / style.poseFps).toFixed(1)}s`} onChange={(clipHold) => onChange({ clipHold })} />
         <Slider label="Stop-motion rate" min={6} max={15} step={1} value={style.poseFps} show={`${style.poseFps} fps`} onChange={(poseFps) => onChange({ poseFps })} />
         <Toggle label="Change scenes on lyric lines" checked={style.cutOnLyrics} onChange={(cutOnLyrics) => onChange({ cutOnLyrics })} />
       </Section>

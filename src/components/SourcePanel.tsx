@@ -49,14 +49,15 @@ export default function SourcePanel(props: {
   return (
     <>
       <Section title="Pictures" step={1}>
-        <DropZone accept=".jpg,.jpeg,.png,.webp" multiple busy={props.busy.media} onFiles={props.onMediaFiles}>
-          {props.busy.media ? "Preparing…" : <><b>Drop pictures</b><br />Several become scenes, in order</>}
+        <DropZone accept=".jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" multiple busy={props.busy.media} onFiles={props.onMediaFiles}>
+          {props.busy.media ? "Preparing…" : <><b>Drop pictures or a 3-second video</b><br />Several become scenes, in order</>}
         </DropZone>
         {media.length > 0 && (
           <ul className="thumbs">
             {media.map((m, i) => (
               <li key={m.id} title={m.name}>
                 <img src={m.image.src} alt={m.name} />
+                {m.clip && <span className="clipTag">VIDEO</span>}
                 <div>
                   <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move ${m.name} earlier`}>‹</button>
                   <button type="button" onClick={() => props.onMedia(media.filter((x) => x.id !== m.id))} aria-label={`Remove ${m.name}`}>×</button>

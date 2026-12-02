@@ -56,6 +56,7 @@ aside { overflow-y: auto; background: var(--panel); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .thumbs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .thumbs li { position: relative; }
+.thumbs .clipTag { position: absolute; top: 4px; left: 4px; font: 600 9px/1 system-ui, sans-serif; letter-spacing: .08em; padding: 3px 5px; border-radius: 4px; background: rgba(20,12,24,.8); color: #ff9d76; }
 .thumbs img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; display: block; }
 .thumbs div { display: flex; gap: 2px; margin-top: 3px; }
 .thumbs button { flex: 1; padding: 1px; }

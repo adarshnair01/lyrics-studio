@@ -16,7 +16,9 @@ The preview above is silent. **[Watch the 30-second explainer with sound](demo/l
 
 ## Use it
 
-1. Add pictures (several become scenes).
+1. Add pictures (several become scenes), or a **3-second video clip**. A clip is slowed to fill
+   its scene (30 seconds for a 30-second video) and shown in held frames, like stop motion.
+   **Video clip: frame hold** sets how long each frame stays. The clip's own sound is not used.
 2. Add a song and pick the section.
 3. **Transcribe lyrics**, or paste your own and use **Tap to sync**. Fix any words.
 4. Choose a look, then **Export MP4**.

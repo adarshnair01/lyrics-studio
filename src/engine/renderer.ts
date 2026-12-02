@@ -91,8 +91,16 @@ export class Renderer {
     const item = media[i];
     const span = Math.max(0.1, (starts[i + 1] ?? length) - starts[i]);
     const local = t - starts[i];
-    const image = item.image;
-    const iw = image.naturalWidth, ih = image.naturalHeight;
+    let image: CanvasImageSource = item.image;
+    let iw = item.image.naturalWidth, ih = item.image.naturalHeight;
+    if (item.clip) {
+      // The clip is slowed to fill the scene and shown in held steps, like stop motion.
+      const pose = Math.floor(t * style.poseFps + 1e-6);
+      const held = Math.floor(pose / Math.max(1, style.clipHold)) * Math.max(1, style.clipHold);
+      const progress = clamp((held / style.poseFps - starts[i]) / span, 0, 1);
+      const frame = item.clip.frames[Math.min(item.clip.frames.length - 1, Math.floor(progress * item.clip.frames.length))];
+      image = frame; iw = frame.width; ih = frame.height;
+    }
 
     const ratio = (iw / ih) / (w / h);
     const fit = style.fit === "auto" ? (Math.min(ratio, 1 / ratio) >= 0.55 ? "crop" : "pad") : style.fit;
