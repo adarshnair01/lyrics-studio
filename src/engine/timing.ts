@@ -1,4 +1,4 @@
-import type { Line, Media, Word } from "../types";
+import type { Line, Word } from "../types";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -67,19 +67,6 @@ export function sceneStarts(count: number, length: number, lines: Line[], snap: 
     starts.push(at);
   }
   return starts;
-}
-
-/** Which frame of a clip to show `local` seconds into a scene lasting `span` seconds. */
-export function clipFrame(media: Media, local: number, span: number, mode: "stretch" | "loop"): number {
-  const count = media.frames.length;
-  if (count <= 1) return 0;
-  if (mode === "stretch") {
-    return clamp(Math.floor((local / span) * count + 1e-6), 0, count - 1);
-  }
-  // Ping-pong at real speed so the loop has no jump.
-  const fps = count / media.duration;
-  const step = Math.floor(local * fps + 1e-6) % (2 * count - 2);
-  return step < count ? step : 2 * count - 2 - step;
 }
 
 /** Spread pasted lyric lines evenly across the video. */

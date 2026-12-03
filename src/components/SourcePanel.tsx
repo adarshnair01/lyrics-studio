@@ -49,20 +49,20 @@ export default function SourcePanel(props: {
   const full = song ? Math.max(5, Math.min(240, Math.floor((song.duration - start) * 10) / 10)) : 0;
   return (
     <>
-      <Section title="Pictures and clips" step={1}>
+      <Section title="Pictures" step={1}>
         {props.plain && (
           <p className="hint">Optional: the background is a plain colour, so pictures aren't shown.{" "}
             <button type="button" className="link" onClick={props.onPictures}>Use pictures</button></p>
         )}
-        <DropZone accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.m4v" multiple busy={props.busy.media} onFiles={props.onMediaFiles}>
-          {props.busy.media ? "Preparing…" : <><b>Drop images or ~3 s clips</b><br />Several become scenes, in order</>}
+        <DropZone accept=".jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" multiple busy={props.busy.media} onFiles={props.onMediaFiles}>
+          {props.busy.media ? "Preparing…" : <><b>Drop pictures or a 3-second video</b><br />Several become scenes, in order</>}
         </DropZone>
         {media.length > 0 && (
           <ul className="thumbs">
             {media.map((m, i) => (
               <li key={m.id} title={m.name}>
-                <img src={m.frames[0].src} alt={m.name} />
-                {m.kind === "video" && <span className="badge">clip</span>}
+                <img src={m.image.src} alt={m.name} />
+                {m.clip && <span className="clipTag">VIDEO</span>}
                 <div>
                   <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move ${m.name} earlier`}>‹</button>
                   <button type="button" onClick={() => props.onMedia(media.filter((x) => x.id !== m.id))} aria-label={`Remove ${m.name}`}>×</button>

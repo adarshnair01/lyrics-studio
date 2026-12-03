@@ -2,14 +2,23 @@
 
 **Live at https://adarshnair.in/lyrics-studio/**
 
-Painted, stop-motion lyric videos from your pictures, clips and songs. Everything runs in
+Painted, stop-motion lyric videos from your pictures and songs. Everything runs in
 the browser: no server, no FFmpeg and no API keys. Your files are not uploaded.
 
 Made for **current Chrome or Edge on a computer**.
 
+## Demo
+
+[![Lyric Studio explainer: a still picture becomes a painted lyric video](demo/preview.gif)](demo/lyric-explainer.mp4)
+
+The preview above is silent. **[Watch the 30-second explainer with sound](demo/lyric-explainer.mp4)**
+([subtitles](demo/subtitles_en.srt), [credits](demo/CREDITS)).
+
 ## Use it
 
-1. Add pictures or clips of about 3 seconds (several become scenes).
+1. Add pictures (several become scenes), or a **3-second video clip**. A clip is slowed to fill
+   its scene (30 seconds for a 30-second video) and shown in held frames, like stop motion.
+   **Video clip: frame hold** sets how long each frame stays. The clip's own sound is not used.
 2. Add a song and pick the section.
 3. **Transcribe lyrics**, or paste your own and use **Tap to sync**. Fix any words.
 4. Choose a look, then **Export MP4**.
@@ -44,7 +53,6 @@ Every push to `main` runs `.github/workflows/deploy.yml`, which tests, builds an
 ## Known limits
 
 - Some words may be transcribed wrongly; every line can be edited.
-- HEVC and HDR clips depend on what your browser and computer can decode.
 - Firefox and Linux use a bundled AAC encoder. Safari and phones are untested.
 
 ## Development

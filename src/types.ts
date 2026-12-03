@@ -17,9 +17,10 @@ export interface Media {
   name: string;
   /** The original file, kept so the project can be saved and reopened. */
   file: Blob;
-  kind: "image" | "video";
-  duration: number;
-  frames: HTMLImageElement[];
+  /** The picture, or the first frame of a short video. */
+  image: HTMLImageElement;
+  /** Set for a short video: still frames that are stretched over the scene. */
+  clip?: { frames: HTMLCanvasElement[]; seconds: number };
   focus: { x: number; y: number };
 }
 
@@ -56,9 +57,10 @@ export interface Style {
   grain: number;
   fit: "auto" | "crop" | "pad";
   drift: number;
-  clipMode: "stretch" | "loop";
   cutOnLyrics: boolean;
   poseFps: number;
+  /** A video clip changes to its next frame every this many poses. */
+  clipHold: number;
   output30: boolean;
   font: string;
   ink: string;
@@ -83,7 +85,7 @@ export const FONTS = ["Caveat", "Kalam", "Gochi Hand", "Gaegu", "Patrick Hand", 
 export const DEFAULT_STYLE: Style = {
   background: "pictures", bg: "#111111",
   format: "9:16", look: "gouache", paint: 0.7, boil: 0.5, grain: 0.5, fit: "auto",
-  drift: 0.08, clipMode: "stretch", cutOnLyrics: true, poseFps: 10, output30: true,
+  drift: 0.08, cutOnLyrics: true, poseFps: 10, clipHold: 3, output30: true,
   font: "Caveat", ink: "#ffd9a8", accent: "#ff9d76", lyricSize: 96, lyricY: 0.73,
   lyricRows: "single",
   reveal: "write", showTranslation: true, script: "romanized", title: "", artist: "",
