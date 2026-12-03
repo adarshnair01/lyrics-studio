@@ -46,6 +46,9 @@ export type Reveal = "write" | "pop" | "fade";
 export type EffectId = "petals" | "fireflies" | "dust" | "rain";
 
 export interface Style {
+  /** "plain": just the lyrics on one colour; pictures are kept but not drawn. */
+  background: "pictures" | "plain";
+  bg: string;
   format: FormatId;
   look: LookId;
   paint: number;
@@ -78,6 +81,7 @@ export interface Style {
 export const FONTS = ["Caveat", "Kalam", "Gochi Hand", "Gaegu", "Patrick Hand", "Amatic SC"];
 
 export const DEFAULT_STYLE: Style = {
+  background: "pictures", bg: "#111111",
   format: "9:16", look: "gouache", paint: 0.7, boil: 0.5, grain: 0.5, fit: "auto",
   drift: 0.08, clipMode: "stretch", cutOnLyrics: true, poseFps: 10, output30: true,
   font: "Caveat", ink: "#ffd9a8", accent: "#ff9d76", lyricSize: 96, lyricY: 0.73,

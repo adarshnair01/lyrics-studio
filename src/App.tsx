@@ -326,6 +326,7 @@ export default function App() {
     setExporting(null);
   };
 
+  const plain = style.background === "plain";
   return (
     <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
       <header>
@@ -335,12 +336,13 @@ export default function App() {
           {saving === "loading" ? "Opening your project…" : saving === "saving" ? "Saving…" : saving === "off" ? "Not saved in this browser" : "Saved in this browser"}
         </span>
         <button type="button" onClick={newProject} disabled={saving === "loading" || !!job}>New project</button>
-        <button type="button" className="primary" onClick={runExport} disabled={!song || !media.length || !!job || busy.media || busy.song}
-                title={song && media.length ? "" : "Add a picture and a song first"}>Export MP4</button>
+        <button type="button" className="primary" onClick={runExport} disabled={!song || (!plain && !media.length) || !!job || busy.media || busy.song}
+                title={song && (plain || media.length) ? "" : plain ? "Add a song first" : "Add a picture and a song first"}>Export MP4</button>
       </header>
       <main inert={saving === "loading"}>
         <aside className="left">
           <SourcePanel media={media} song={song} start={start} length={length} busy={busy}
+            plain={plain} onPictures={() => patchStyle({ background: "pictures" })}
             onMediaFiles={addMedia} onMedia={(next) => { media.filter((m) => !next.some((n) => n.id === m.id)).forEach(releaseMedia); setMedia(next); }} onSongFile={addSong}
             onStart={(v) => { setStart(v); if (song) setLength((l) => Math.min(l, Math.max(5, +(song.duration - v).toFixed(1)))); }}
             onLength={setLength} />

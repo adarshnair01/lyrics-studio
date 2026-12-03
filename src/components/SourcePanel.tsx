@@ -36,6 +36,7 @@ function SongWave({ song, start, length, onStart }: {
 
 export default function SourcePanel(props: {
   media: Media[]; song: Song | null; start: number; length: number; busy: { media: boolean; song: boolean };
+  plain: boolean; onPictures: () => void;
   onMediaFiles: (f: File[]) => void; onMedia: (m: Media[]) => void; onSongFile: (f: File) => void;
   onStart: (v: number) => void; onLength: (v: number) => void;
 }) {
@@ -49,6 +50,10 @@ export default function SourcePanel(props: {
   return (
     <>
       <Section title="Pictures and clips" step={1}>
+        {props.plain && (
+          <p className="hint">Optional: the background is a plain colour, so pictures aren't shown.{" "}
+            <button type="button" className="link" onClick={props.onPictures}>Use pictures</button></p>
+        )}
         <DropZone accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.m4v" multiple busy={props.busy.media} onFiles={props.onMediaFiles}>
           {props.busy.media ? "Preparing…" : <><b>Drop images or ~3 s clips</b><br />Several become scenes, in order</>}
         </DropZone>

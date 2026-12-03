@@ -51,13 +51,22 @@ export class Renderer {
 
   /** Draw pose number `pose` of the video onto `target` at the target's resolution. */
   render(target: HTMLCanvasElement, pose: number, scene: Scene): void {
-    const { style, media, lines, length } = scene;
+    const { style, media } = scene;
     const { width: w, height: h } = target;
     const t = pose / style.poseFps;
     const boil = Math.floor(pose / 2);               // lines re-"draw" every second pose
     if (this.base.width !== w || this.base.height !== h) {
       this.base.width = w;
       this.base.height = h;
+    }
+    const ctx = target.getContext("2d")!;
+    if (style.background === "plain") {
+      // Exactly the chosen colour: no picture, no paint, no grain.
+      ctx.fillStyle = style.bg;
+      ctx.fillRect(0, 0, w, h);
+      this.placement = { media: "plain", x: 0, y: 0, w: 1, h: 1 };
+      this.overlay(ctx, w, h, t, boil, scene);
+      return;
     }
     const bctx = this.base.getContext("2d")!;
     bctx.imageSmoothingQuality = "high";
@@ -67,7 +76,6 @@ export class Renderer {
       this.placement = { media: "", x: 0, y: 0, w: 1, h: 1 };
     }
 
-    const ctx = target.getContext("2d")!;
     let painted: HTMLCanvasElement = this.base;
     if (this.painter && !this.painter.lost) {
       painted = this.painter.render(this.base, LOOKS[style.look], {
@@ -76,6 +84,12 @@ export class Renderer {
       });
     }
     ctx.drawImage(painted, 0, 0, w, h);
+    this.overlay(ctx, w, h, t, boil, scene);
+  }
+
+  /** Effects, the opening title and the current lyric, drawn over the background. */
+  private overlay(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, boil: number, scene: Scene) {
+    const { style, lines, length } = scene;
     drawEffects(ctx, w, h, t, style, this.placement);
     const titled = style.title.trim() && t < style.titleSeconds;
     if (titled) drawTitle(ctx, w, h, t, style, boil);

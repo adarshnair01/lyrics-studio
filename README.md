@@ -14,6 +14,9 @@ Made for **current Chrome or Edge on a computer**.
 3. **Transcribe lyrics**, or paste your own and use **Tap to sync**. Fix any words.
 4. Choose a look, then **Export MP4**.
 
+For just the words on one colour, set **Background → Plain colour** and pick any colour.
+Pictures are then optional, and the ink switches to black or white so it stays readable.
+
 Long lyrics play **one line at a time**. To show the whole lyric at once, change
 **Lettering → On screen**.
 
